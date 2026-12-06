@@ -40,6 +40,8 @@ public final class RainSpawner {
     /** How much brighter the rain is right now because of a lightning flash (0 = not at all). */
     public static float flashBoost;
     private static float accSheet;
+    /** Sheets fall at this share of the drops' speed (same direction), so each one lives longer and does not flash. */
+    public static final float SHEET_SPEED = 0.40f;
 
     /** Counts spawner ticks. Particles stamp it so we can tell which ones Minecraft has stopped ticking. */
     public static long clock;
@@ -185,7 +187,7 @@ public final class RainSpawner {
         // With rain sheets on, fewer individual drops are needed (the sheets supply much of the look): saves a lot of CPU.
         float sheetShare = (cfg.sheets && !cfg.seeThroughWindows && cfg.sheetAmount > 0f) ? heavyFactor : 0f;
         lastSheetShare = sheetShare;
-        float dropFactor = 1f - 0.45f * Math.min(1f, cfg.sheetAmount) * sheetShare;
+        float dropFactor = 1f - 0.25f * Math.min(1f, cfg.sheetAmount) * sheetShare;
         acc += Float.isFinite(perTick) ? perTick * (1f + amp) * dropFactor : 0f;
         int count = (int) acc;
         acc -= count;
@@ -208,7 +210,12 @@ public final class RainSpawner {
         float baseA = inten <= 0.25f ? 0.80f
                 : inten >= 0.75f ? 0.4675f + (0.55f - 0.4675f) * (inten - 0.75f) / 0.25f
                 : 0.80f - (0.80f - 0.4675f) * (inten - 0.25f) / 0.50f;
-        float alpha = baseA * cfg.opacity * blurAlpha;
+        // The fade-in used to be counted in ticks, which dimmed fast rain a lot (its drops live only a few ticks). It is now counted
+        // in blocks of fall. So the Opacity setting still looks the way it did, the drops' opacity is scaled by what the old fade
+        // took away (a drop falling about 9 blocks lives 9 / speed ticks; the old fade ramped up over its first 6 ticks).
+        float lifeTicks = 9f / Math.max(0.05f, vyRain);
+        float oldFade = lifeTicks >= 6f ? 1f - 2.5f / lifeTicks : (lifeTicks + 1f) / 12f;
+        float alpha = baseA * cfg.opacity * blurAlpha * Math.min(1f, oldFade / 0.92f);
         if (cfg.seeThroughWindows) {
             // The opaque layer cannot blend: alpha only decides how much of the streak's edge is cut away. Keep it high
             // enough that even a drizzle leaves a visible thin line.
@@ -222,15 +229,15 @@ public final class RainSpawner {
         if (sheetShare > 0.01f && r > 6f) {
             // How many sheets: none in light rain, about half as many in heavy rain as in torrential, a few more in thunder.
             float sheetInten = Math.max(0f, Math.min(1f, (inten - 0.45f) / 0.55f));
-            float dSheet = 0.10f * cfg.sheetAmount * sheetShare * sheetInten
+            float dSheet = 0.13f * cfg.sheetAmount * sheetShare * sheetInten
                     * (1f + 0.25f * StormDirector.thunderBlend()) * StormDirector.densityMul;
             float ampS = Math.min(0.95f, amp * 1.35f);               // sheets show the curtains more strongly
             if (!Float.isFinite(accSheet)) accSheet = 0f;
-            accSheet += dSheet * (float) (Math.PI * r * r) * vyRain * (1f + ampS);
+            accSheet += dSheet * (float) (Math.PI * r * r) * vyRain * SHEET_SPEED * (1f + ampS);
             int sc = (int) accSheet;
             accSheet -= sc;
-            int sheetBudget = Math.min(600, room);
-            float sheetAlpha = Math.min(0.8f, 0.36f * cfg.opacity / 0.45f);
+            int sheetBudget = Math.min(Math.min(600, room), Math.max(0, (int) (3000 * cfg.sheetAmount) - RainParticle.sheets()));
+            float sheetAlpha = Math.min(0.85f, 0.36f * cfg.opacity / 0.45f);
 
             for (int n = 0; n < sc && sheetsMade < sheetBudget; n++) {
                 double ang = rnd.nextDouble() * Math.PI * 2.0;
@@ -238,12 +245,12 @@ public final class RainSpawner {
                 double tx = camX + Math.cos(ang) * dist;
                 double tz = camZ + Math.sin(ang) * dist;
                 double half = (1.7 + 1.0 * rnd.nextDouble()) * cfg.sheetSize;
-                double h = 1.0 + rnd.nextDouble() * height;
+                double h = 1.0 + rnd.nextDouble() * height * 1.3;          // sheets reach a bit higher, so rain reaches further up
                 double ySpawn = camY + h;
                 float vy = vyRain * (1f + (rnd.nextFloat() * 2f - 1f) * cfg.fallSpeedVar);
-                double t = h / Math.max(0.05f, vy);
-                double sx = tx - windX * t;
-                double sz = tz - windZ * t;
+                double t = h / Math.max(0.05f, vy * SHEET_SPEED);
+                double sx = tx - windX * SHEET_SPEED * t;
+                double sz = tz - windZ * SHEET_SPEED * t;
 
                 // The picture is wide: every column across it must be open sky, with room to fade out above the roofs.
                 double o = half * 0.6;
@@ -263,8 +270,9 @@ public final class RainSpawner {
                 RainParticle.pendingSize = (float) half;
                 RainParticle.pendingAlpha = sheetAlpha * (0.8f + rnd.nextFloat() * 0.4f);
                 RainParticle.pendingWindMul = 0.9f + rnd.nextFloat() * 0.2f;
-                RainParticle.pendingTint = cfg.curtainDebug ? debugTint(curtain) : null;
-                level.addParticle(LivingRainMod.RAIN_SHEET[rnd.nextInt(LivingRainMod.RAIN_SHEET.length)], sx, ySpawn, sz, windX, -vy, windZ);
+                RainParticle.pendingTint = cfg.sheetDebug ? new float[] { 0.35f, 1.0f, 0.5f } : (cfg.curtainDebug ? debugTint(curtain) : null);
+                level.addParticle(LivingRainMod.RAIN_SHEET[rnd.nextInt(LivingRainMod.RAIN_SHEET.length)], sx, ySpawn, sz,
+                        windX * SHEET_SPEED, -vy * SHEET_SPEED, windZ * SHEET_SPEED);
                 RainParticle.pendingTint = null;
                 lastSpawned++;
                 sheetsMade++;
@@ -275,7 +283,7 @@ public final class RainSpawner {
         room -= sheetsMade;
 
 
-        int dropBudget = Math.min(12000, room);
+        int dropBudget = cfg.sheetDebug ? 0 : Math.min(12000, room);          // debug view: sheets only
         int made = 0;
 
         for (int n = 0; n < count && made < dropBudget; n++) {

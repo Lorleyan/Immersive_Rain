@@ -84,6 +84,7 @@ public class RainParticle extends SingleQuadParticle {
     private final boolean solid;
     private final boolean glint;
     private final boolean sheet;
+    private final double spawnY;
     private final float windMul;
     private final float phase;
     private final float baseSize;
@@ -99,6 +100,7 @@ public class RainParticle extends SingleQuadParticle {
         this.solid = solid;
         this.glint = glint;
         this.sheet = sheet;
+        this.spawnY = y;
         this.windMul = pendingWindMul;
         this.xd = vx;
         this.yd = vy;
@@ -146,8 +148,11 @@ public class RainParticle extends SingleQuadParticle {
             return;
         }
 
-        float wx = RainSpawner.windX * windMul;
-        float wz = RainSpawner.windZ * windMul;
+        // Sheets move slower than drops (same direction): a sheet is a picture of streaks, so slower motion along the streaks is
+        // invisible, but the picture lives much longer instead of flashing past in a few ticks.
+        float sp = sheet ? RainSpawner.SHEET_SPEED : 1f;
+        float wx = RainSpawner.windX * windMul * sp;
+        float wz = RainSpawner.windZ * windMul * sp;
         if (snow) {
             // Snow is light: it follows the wind more loosely and flutters.
             double sway = Math.sin((this.age + phase) * 0.11) * 0.004;
@@ -202,15 +207,18 @@ public class RainParticle extends SingleQuadParticle {
         // to the camera (a streak right in front of your eye would look huge).
         double dy = this.y - RainSpawner.camY;
         double near = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        float a = this.baseAlpha * Math.min(1f, this.age / 6f);
+        // Fade in over the first stretch of the fall (measured in blocks, not ticks: fast rain would never finish a tick-based fade).
+        float fadeIn = snow ? Math.min(1f, this.age / 6f)
+                : (float) Math.max(0.0, Math.min(1.0, (this.spawnY - this.y) / (sheet ? 3.0 : 1.5)));
+        float a = this.baseAlpha * fadeIn;
         if (sheet) {
             // A big picture of many streaks: invisible close to the camera, where its flat shape would show.
-            a *= (float) Math.max(0.0, Math.min(1.0, (near - 3.5) / 5.0));
+            a *= (float) Math.max(0.0, Math.min(1.0, (near - 3.0) / 3.0));
         } else if (near < 3.5) {
             a *= (float) (near / 3.5);
         }
         double dh = Math.sqrt(dx * dx + dz * dz);
-        double fadeStart = RainSpawner.radiusNow * 0.70;
+        double fadeStart = RainSpawner.radiusNow * (sheet ? 0.88 : 0.70);
         double fadeEnd = RainSpawner.radiusNow * 1.15;
         if (dh > fadeStart) a *= (float) Math.max(0.0, (fadeEnd - dh) / (fadeEnd - fadeStart));
         if (!snow) {
@@ -236,9 +244,9 @@ public class RainParticle extends SingleQuadParticle {
             double o = this.quadSize * 0.6;
             int topMax = Math.max(Math.max(top, heightAt(this.x + o, this.z)), Math.max(heightAt(this.x - o, this.z),
                     Math.max(heightAt(this.x, this.z + o), heightAt(this.x, this.z - o))));
-            a *= (float) Math.max(0.0, Math.min(1.0, (this.y - topMax - 0.5) / 2.0));
+            a *= (float) Math.max(0.0, Math.min(1.0, (this.y - topMax - 0.4) / 1.2));
             this.setAlpha(a);
-            if (this.y <= topMax + 0.5) this.remove();
+            if (this.y <= topMax + 0.4) this.remove();
             return;
         }
         this.setAlpha(a);

@@ -134,6 +134,8 @@ public class LivingRainConfig {
     public transient int testWind = 0;
     /** Debug view: tint rain by how thick the rain curtain is at that spot (red = thick, blue = thin). Not saved. */
     public transient boolean curtainDebug = false;
+    /** Debug view: show ONLY the rain sheets, tinted green. Not saved. */
+    public transient boolean sheetDebug = false;
 
     // ---------------- Helpers ----------------
     public float[] rainWeights() {

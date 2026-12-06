@@ -1,10 +1,23 @@
-# Brewtality's Immersive Rain 1.1.2  (Minecraft 26.3, Fabric)
+# Brewtality's Immersive Rain 1.1.3  (Minecraft 26.3, Fabric)
 
 Replaces vanilla rain and snow with particle rain that changes from storm to storm and during storms
 (drizzle, light, heavy, torrential, thunderstorm), with simulated wind. Client-side only: install it on your own game, no server needed.
 
 Part of a pair with **Brewtality's Immersive Drips** (roof, overhang and cave drips). Each works on its own; installed together they
 share one wind and the drips follow how heavy the rain is. Works with Brewtality's Immersive Drips 1.1.0 or newer (Immersive Drips has had no changes since 1.1.0).
+
+## 1.1.3: rain sheet fixes
+A diagnostic of the real particle data (drawn from the player's point of view) found that the 1.1.2 sheets were being drawn at only
+about 28% of the opacity they were given: 25% of them were practically invisible and heavy rain actually looked sparser than before.
+* **Fade-in is now measured in blocks of fall, not ticks.** Fast rain lives only a few ticks, so the tick-based fade never finished.
+* **Sheets fall at 40% of the drops' speed** (same direction). The streaks inside run along the motion, so this is invisible, but each
+  sheet now lives about 2.5 times longer instead of flashing past (the strobing/flicker).
+* Narrower fade bands (sheets were already fading out at 15 of their 22 blocks of range), a thinner fade above the ground, more sheets
+  (up to about 1,100 in heavy rain, 2,000 in torrential), and individual drops are reduced by 25% (was 45%).
+* **Individual drops keep the look you tuned.** The fade fix would have made them 1.2x to 2.3x brighter; their opacity is compensated
+  (using the actual fall speed, so it also holds if you change the Fall speed slider). Measured within 3% of 1.1.2 at every level.
+* **New debug view:** Debug tab > "Show only rain sheets (green)" or `/BRain sheets show on|off` hides the drops and shows only the
+  sheets, tinted green, so you can see exactly what they are. `/BRain status` shows the state.
 
 ## 1.1.2: rain sheets, lightning flash, curtain view
 * **Rain sheets** (Mod Menu > Rain Look > Heavy-rain effects): in heavy rain, torrential rain and thunderstorms, many extra thin streaks are
@@ -58,6 +71,7 @@ Type `/BRain` and press Tab to see them. The same list is shown in the Debug tab
 | `/BRain vanilla on\|off` | Show or hide vanilla rain alongside the particle rain |
 | `/BRain drips on\|off` | Immersive Drips' drip amounts follow the rain's severity, or not |
 | `/BRain curtains show on\|off` | Debug view: tints rain red where the rain curtain is thick and blue where it is thin |
+| `/BRain sheets show on\|off` | Debug view: hides the drops and shows only the rain sheets, in green |
 | `/BRain flash` | Test the lightning flash (the rain brightens for an instant) |
 | `/BRain status` | Shows what the mod is doing: particles alive, limits, which hooks work. **If rain ever stops, run this and send me the output.** |
 

@@ -424,7 +424,7 @@ public final class LivingRainConfigScreen {
         List<Option<?>> debugStatus = new ArrayList<>();
         debugStatus.add(LabelOption.createBuilder().line(Component.literal(
                 "Access console commands via /BRain  (for example /BRain status, /BRain weather heavy, /BRain preset dramatic, "
-              + "/BRain curtains show on, /BRain flash, /BRain start, /BRain stop). Type /BRain in chat and press Tab to see them all.")).build());
+              + "/BRain curtains show on, /BRain sheets show on, /BRain flash, /BRain start, /BRain stop). Type /BRain in chat and press Tab to see them all.")).build());
         debugStatus.add(LabelOption.createBuilder().line(Component.literal(StormDirector.statusLine())).build());
         debugStatus.add(LabelOption.createBuilder().line(Component.literal(
                 "Test mode swaps the real weather for one you choose, on your screen only (the server and other players are "
@@ -458,6 +458,11 @@ public final class LivingRainConfigScreen {
                 v -> new String[] { "Automatic", "Calm", "Breezy", "Windy", "Gale" }[v], c -> c.testWind, (c, v) -> c.testWind = v));
 
         List<Option<?>> debug = new ArrayList<>();
+        debug.add(bool("Show only rain sheets (green)",
+                "Debug view: hides the individual drops and shows ONLY the rain sheets, tinted green, so you can see exactly what "
+              + "they look like and where they are. Needs heavy rain or stronger (try /BRain weather heavy). "
+              + "Switches itself off when you restart the game. Also: /BRain sheets show on|off.",
+                c -> c.sheetDebug, (c, v) -> c.sheetDebug = v));
         debug.add(bool("Show rain curtains (tint)",
                 "Debug view: colours the rain by how thick the rain curtain is at that spot. RED = thick rain, BLUE = thin rain, white = "
               + "average. It also shows the curtains at full strength even in light rain, so you can see how they move with the wind. "
